@@ -304,23 +304,6 @@ export async function resolveProjectPaths(
 	const agentMemoryRoot = join(getAgentDir(), "project-memory");
 	const projectsRoot = join(agentMemoryRoot, "projects");
 
-	if (useProjectMemory) {
-		const container = normalizeProjectMemoryDirectory(projectMemoryDirectory);
-		const memoryDir = join(projectRoot, container, "memory");
-		const memoryNamespace = namespaceHash(memoryDir);
-		const sharedDir = join(agentMemoryRoot, "memory-roots", memoryNamespace);
-		const baseDir = join(projectRoot, container, "memory-state");
-		return {
-			projectRoot,
-			projectKey,
-			baseDir,
-			memoryDir,
-			stateFile: join(baseDir, "state.json"),
-			dreamStateFile: join(sharedDir, "state.json"),
-			locksDir: join(sharedDir, "locks"),
-		};
-	}
-
 	const compatibleBaseDir = join(projectsRoot, projectKey);
 	const preHashBaseDir = join(projectsRoot, `${projectKey}-${namespaceHash(projectRoot)}`);
 	// Migrate the short-lived always-hashed layout before reserving the ordinary
@@ -340,7 +323,9 @@ export async function resolveProjectPaths(
 	// atomic marker reservation disambiguates roots whose sanitized keys collide.
 	const namespace = await projectNamespace(agentMemoryRoot, projectKey, projectRoot);
 	const projectBaseDir = join(projectsRoot, namespace);
-	const configured = configuredMemoryDirectory(autoMemoryDirectory);
+	const configured = useProjectMemory
+		? join(projectRoot, normalizeProjectMemoryDirectory(projectMemoryDirectory), "memory")
+		: configuredMemoryDirectory(autoMemoryDirectory);
 	let memoryDir = configured ?? join(projectBaseDir, "memory");
 	if (process.platform === "win32") {
 		await rejectReparseRoot(memoryDir);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import test, { after, before } from "node:test";
@@ -15,6 +15,7 @@ import {
 	resolveProjectPaths,
 	sanitizeProjectKey,
 } from "../src/paths.ts";
+import { compareAndSwapLastDreamAt, readState } from "../src/store.ts";
 import { createTempDirectory, removeTempDirectory, shellPath, skipOnWindows } from "./helpers.ts";
 
 const execFileAsync = promisify(execFile);
@@ -66,7 +67,9 @@ test("local storage defaults to .pi and takes precedence over absolute overrides
 	const projectRoot = await realpath(root);
 	const paths = await resolveProjectPaths(root, join(root, "override"), true);
 	assert.equal(paths.memoryDir, join(projectRoot, ".pi", "memory"));
-	assert.equal(paths.baseDir, join(projectRoot, ".pi", "memory-state"));
+	assert.deepEqual(await resolveProjectPaths(root, paths.memoryDir), paths);
+	await initializeProjectPaths(paths);
+	await assert.rejects(stat(join(projectRoot, ".pi", "memory-state")), { code: "ENOENT" });
 	assert.equal(paths.stateFile, join(paths.baseDir, "state.json"));
 	assert.deepEqual(await resolveProjectPaths(root, null, true, ".pi"), paths);
 });
@@ -81,7 +84,7 @@ test("custom local containers select both roots without migrating existing memor
 	assert.equal(custom.projectRoot, defaults.projectRoot);
 	assert.equal(custom.projectKey, defaults.projectKey);
 	assert.equal(custom.memoryDir, join(defaults.projectRoot, ".em", "memory"));
-	assert.equal(custom.baseDir, join(defaults.projectRoot, ".em", "memory-state"));
+	assert.deepEqual(await resolveProjectPaths(root, custom.memoryDir), custom);
 	assert.equal(custom.stateFile, join(custom.baseDir, "state.json"));
 	assert.notEqual(custom.locksDir, defaults.locksDir);
 	assert.notEqual(custom.dreamStateFile, defaults.dreamStateFile);
@@ -95,6 +98,32 @@ test("custom local containers select both roots without migrating existing memor
 	assert.equal(await readFile(join(defaults.memoryDir, "fact.md"), "utf8"), "old memory\n");
 	assert.equal(await readFile(defaults.stateFile, "utf8"), '{"schemaVersion":1,"lastDreamAt":123}\n');
 	assert.deepEqual(await resolveProjectPaths(root, null, true), defaults);
+});
+
+test("a moved checkout retains Markdown but starts fresh Dream state despite a legacy marker", async (t) => {
+	const root = await createTempDirectory(t, "pi-memory-local-move-");
+	const original = join(root, "original");
+	const relocated = join(root, "relocated");
+	await mkdir(original);
+	const paths = await resolveProjectPaths(original, null, true, ".em");
+	await initializeProjectPaths(paths);
+	await writeFile(join(paths.memoryDir, "fact.md"), "portable memory\n");
+	assert.equal(await compareAndSwapLastDreamAt(paths, 0, 123), true);
+	const legacy = join(paths.projectRoot, ".em", "memory-state");
+	await mkdir(legacy, { recursive: true });
+	await writeFile(join(legacy, ".project-root"), `${paths.projectRoot}\n`);
+	await rename(original, relocated);
+
+	const moved = await resolveProjectPaths(relocated, null, true, ".em");
+	await initializeProjectPaths(moved);
+	assert.equal(await readFile(join(moved.memoryDir, "fact.md"), "utf8"), "portable memory\n");
+	assert.equal(
+		await readFile(join(moved.projectRoot, ".em", "memory-state", ".project-root"), "utf8"),
+		`${paths.projectRoot}\n`,
+	);
+	assert.equal((await readState(moved)).lastDreamAt, 0);
+	assert.notEqual(moved.dreamStateFile, paths.dreamStateFile);
+	assert.notEqual(moved.locksDir, paths.locksDir);
 });
 
 test("exported path API independently validates the local container", async (t) => {
@@ -164,7 +193,7 @@ test("exported path API independently validates the local container", async (t) 
 	for (const name of [".em", "memory", "project-memory", "memory_v2", "Memory.2"]) {
 		const paths = await resolveProjectPaths(root, null, true, name);
 		assert.equal(paths.memoryDir, join(defaults.projectRoot, name, "memory"));
-		assert.equal(paths.baseDir, join(defaults.projectRoot, name, "memory-state"));
+		assert.deepEqual(await resolveProjectPaths(root, paths.memoryDir), paths);
 	}
 });
 
@@ -329,7 +358,7 @@ test("linked worktrees use the common checkout as the Claude-compatible root", a
 		const linkedLocal = await resolveProjectPaths(linked, join(root, "ignored"), true, container);
 		assert.deepEqual(linkedLocal, mainLocal);
 		assert.equal(mainLocal.memoryDir, join(await realpath(main), container ?? ".pi", "memory"));
-		assert.equal(mainLocal.baseDir, join(await realpath(main), container ?? ".pi", "memory-state"));
+		assert.deepEqual(await resolveProjectPaths(main, mainLocal.memoryDir), mainLocal);
 	}
 });
 

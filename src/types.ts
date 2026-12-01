@@ -28,7 +28,7 @@ export interface ProjectMemoryConfig {
 	shellPath: string | null;
 	/** Opt-in project-local Markdown memory storage at <root>/<projectMemoryDirectory>/memory. */
 	useProjectMemory: boolean;
-	/** User-global safe single directory component for local memory and state; defaults to .pi. */
+	/** User-global safe single directory component for local memory; defaults to .pi. */
 	projectMemoryDirectory: string;
 	models: {
 		selector: SelectorModelConfig;
