@@ -11,7 +11,7 @@ export const DEFAULT_CONFIG: ProjectMemoryConfig = {
 	projectMemoryDirectory: ".pi",
 	shellPath: null,
 	models: {
-		selector: { model: "inherit", thinkingLevel: "off", maxTokens: 512, structuredOutput: true },
+		selector: { model: "inherit", thinkingLevel: "off", maxTokens: 8192, structuredOutput: true },
 		extractor: { model: "inherit", thinkingLevel: "inherit", maxTokens: "inherit" },
 		dream: { model: "inherit", thinkingLevel: "inherit", maxTokens: "inherit" },
 	},

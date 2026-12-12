@@ -84,7 +84,20 @@ export function normalizePathLexical(
 	else if (windows ? /^~[\\/]/.test(path) : path.startsWith("~/")) path = flavor.join(homedir(), path.slice(2));
 	else if (path.startsWith("file://")) path = fileURLToPath(path);
 	if (!windows) return flavor.resolve(base, path);
-	path = stripExtendedPrefix(path).replace(
+	path = stripExtendedPrefix(path);
+	if (path.startsWith("/") && !path.startsWith("//")) {
+		// Git Bash resolves dot segments before looking up the /tmp usertemp mount.
+		const posixPath = posix.normalize(path);
+		const tempMount = /^\/tmp(?:\/|$)/;
+		if (tempMount.test(posixPath)) {
+			// On Windows the mount falls back to the user profile when TMP and TEMP are unset.
+			const tempRoot = process.env.TMP || process.env.TEMP || (process.platform === "win32" ? homedir() : undefined);
+			if (tempRoot !== undefined) path = win32.join(win32.resolve(tempRoot), posixPath.slice("/tmp".length));
+		} else if (tempMount.test(path)) {
+			path = posixPath;
+		}
+	}
+	path = path.replace(
 		/^\/(?:(?:mnt|cygdrive)\/)?([a-zA-Z])(?=\/|$)/,
 		(_match, drive: string) => `${drive.toUpperCase()}:\\`,
 	);

@@ -111,9 +111,9 @@ test("parseConfig accepts independent role models", () => {
 	assert.equal(config.models.dream.model, "google/dream");
 });
 
-test("parseConfig uses Claude-compatible selector defaults and inherited maintenance budgets", () => {
+test("parseConfig uses selector defaults and inherited maintenance budgets", () => {
 	const config = parseConfig({});
-	assert.equal(config.models.selector.maxTokens, 512);
+	assert.equal(config.models.selector.maxTokens, 8192);
 	assert.equal(config.models.selector.structuredOutput, true);
 	assert.equal(config.models.extractor.thinkingLevel, "inherit");
 	assert.equal(config.models.dream.thinkingLevel, "inherit");

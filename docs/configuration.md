@@ -57,7 +57,7 @@ The table below lists all fields that `config.json` supports, with their types, 
 | `projectMemoryDirectory`           | `string`              | `".pi"`     | One portable directory component; invalid values fall back to `.pi`                                                         | None                                        | Project-local container for `memory/`, e.g. `.em`. Next session only.                                                             |
 | `models.selector.model`            | `string`              | `"inherit"` | `"inherit"`, or a string whose first `/` separates `provider` from a non-empty `model-id` (`model-id` may contain `/`)      | None                                        | Model used by the selector, which picks relevant memories.                                                                        |
 | `models.selector.thinkingLevel`    | `string`              | `"off"`     | `"inherit"` \| `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"`                          | None                                        | Thinking budget level for the selector, clamped to the model's supported levels.                                                  |
-| `models.selector.maxTokens`        | `"inherit" \| number` | `512`       | `"inherit"`, or A safe integer at least `64`                                                                                | Output tokens                               | Maximum number of output tokens for one selector call.                                                                            |
+| `models.selector.maxTokens`        | `"inherit" \| number` | `8192`      | `"inherit"`, or A safe integer at least `64`                                                                                | Output tokens                               | Maximum number of output tokens for one selector call.                                                                            |
 | `models.selector.structuredOutput` | `boolean`             | `true`      | `true` or `false`                                                                                                           | None                                        | Whether to prefer the native JSON Schema output format for supported protocols.                                                   |
 | `models.extractor.model`           | `string`              | `"inherit"` | `"inherit"`, or a string whose first `/` separates `provider` from a non-empty `model-id` (`model-id` may contain `/`)      | None                                        | Model used by the extractor, which runs after each turn.                                                                          |
 | `models.extractor.thinkingLevel`   | `string`              | `"inherit"` | `"inherit"` \| `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"`                          | None                                        | Thinking budget level for the extractor; inherits the main session by default.                                                    |
@@ -184,7 +184,7 @@ When the model that the extractor or dream actually resolves to has the same `pr
     "selector": {
       "model": "inherit",
       "thinkingLevel": "off",
-      "maxTokens": 512,
+      "maxTokens": 8192,
       "structuredOutput": true
     },
     "extractor": {

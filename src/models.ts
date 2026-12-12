@@ -573,7 +573,7 @@ export async function runChildAgent(options: {
 			return undefined;
 		};
 		let nestedCall = 0;
-		const tools = codemode
+		const { tools, promptSection } = codemode
 			? createChildCodemode(
 					memoryTools,
 					codemode,
@@ -599,7 +599,7 @@ export async function runChildAgent(options: {
 					},
 					scratchDir,
 				)
-			: memoryTools;
+			: { tools: memoryTools };
 		const fork =
 			parentContext &&
 			parentContext.model.provider === model.provider &&
@@ -616,7 +616,9 @@ export async function runChildAgent(options: {
 					)
 				);
 			});
-		const toolPrompt = backgroundToolPrompt(tools, codemode, shell.available);
+		const toolPrompt = [backgroundToolPrompt(tools, codemode, shell.available), promptSection]
+			.filter(Boolean)
+			.join("\n\n");
 		messages.push(
 			...(fork
 				? structuredClone(parentContext.messages)

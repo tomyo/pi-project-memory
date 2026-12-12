@@ -23,16 +23,22 @@ export function createChildCodemode(
 	ctx: ExtensionContext,
 	executeTool: ExtensionToolContext["executeTool"],
 	scratchDir: string,
-): AgentState["tools"] {
+) {
 	const sessionManager = SessionManager.inMemory(ctx.cwd);
+	const sections: Record<string, string> = {};
+	const directTools = tools.map((tool) => ({ ...tool, exposure: "direct" as const }));
 	let definition: ToolDefinition | undefined;
-	// The factory only registers its tool and reads metadata through these callbacks.
-	// No registration, store entry, or nested call reaches the parent session.
+	// Background agents build their own prompt. Run Pi's prompt hook once with the fixed child tool list.
 	const registration = {
 		registerTool: (tool: ToolDefinition) => {
 			definition = tool;
 		},
-		getAllTools: () => tools,
+		on: (event: string, handler: (event: { systemPromptOptions: { sections: Record<string, string> } }) => void) => {
+			if (event === "before_agent_start") handler({ systemPromptOptions: { sections } });
+			return () => {};
+		},
+		getActiveTools: () => [...directTools.map((tool) => tool.name), "codemode"],
+		getAllTools: () => directTools,
 		getSettings: () => ({ codemode: options }),
 		appendEntry: (customType: string, data: unknown) => sessionManager.appendCustomEntry(customType, data),
 	} as unknown as ExtensionAPI;
@@ -67,9 +73,12 @@ export function createChildCodemode(
 		getNamespace: () => undefined,
 		getPromptGuidelines: () => [],
 	});
-	return all
-		.filter((tool) => !loadout?.hiddenDeclarations?.includes(tool.name))
-		.map((tool) => ({ ...tool, description: loadout?.descriptions?.[tool.name] ?? tool.description }));
+	return {
+		tools: all
+			.filter((tool) => !loadout?.hiddenDeclarations?.includes(tool.name))
+			.map((tool) => ({ ...tool, description: loadout?.descriptions?.[tool.name] ?? tool.description })),
+		promptSection: sections.codemode ? `<codemode>\n${sections.codemode.trim()}\n</codemode>` : undefined,
+	};
 }
 
 export function backgroundToolPrompt(

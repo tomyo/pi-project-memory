@@ -76,6 +76,10 @@ for (const role of ["extractor", "dream"] as const) {
 						request.tools?.map((tool) => tool.name).sort(),
 						mode === "only" ? ["codemode"] : [...toolNames, "codemode"].sort(),
 					);
+					if (mode === "only") {
+						for (const name of toolNames) assert.ok(request.systemPrompt?.includes(`### \`${name}\``));
+						if (!hasBash) assert.doesNotMatch(request.systemPrompt ?? "", /### `bash`/);
+					}
 					for (const tool of request.tools ?? [])
 						assert.ok(request.systemPrompt?.includes(`- ${tool.name}: ${tool.description}`));
 					return fauxAssistantMessage(fauxToolCall("codemode", { code: script }));

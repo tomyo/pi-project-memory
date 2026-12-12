@@ -57,7 +57,7 @@
 | `projectMemoryDirectory`           | `string`              | `".pi"`     | 单个可移植目录名（非法值回退到 `.pi`）                                                             | 无                      | `memory/` 的项目本地容器，如 `.em`。仅下次会话生效。                         |
 | `models.selector.model`            | `string`              | `"inherit"` | `"inherit"`，或以第一个 `/` 分隔 `provider` 与非空 `model-id` 的字符串（`model-id` 可含 `/`）      | 无                      | Selector（相关记忆挑选）使用的模型。                                         |
 | `models.selector.thinkingLevel`    | `string`              | `"off"`     | `"inherit"` \| `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | 无                      | Selector 的思考预算档位（会自动夹紧到模型支持的最接近档位）。                |
-| `models.selector.maxTokens`        | `"inherit" \| number` | `512`       | `"inherit"` 或 不小于 `64` 的安全整数                                                              | 输出 token              | Selector 单次调用的最大输出 token 数。                                       |
+| `models.selector.maxTokens`        | `"inherit" \| number` | `8192`      | `"inherit"` 或 不小于 `64` 的安全整数                                                              | 输出 token              | Selector 单次调用的最大输出 token 数。                                       |
 | `models.selector.structuredOutput` | `boolean`             | `true`      | `true` 或 `false`                                                                                  | 无                      | 是否对支持的协议优先使用原生 JSON Schema 输出格式。                          |
 | `models.extractor.model`           | `string`              | `"inherit"` | `"inherit"`，或以第一个 `/` 分隔 `provider` 与非空 `model-id` 的字符串（`model-id` 可含 `/`）      | 无                      | Extractor（回合后提取）使用的模型。                                          |
 | `models.extractor.thinkingLevel`   | `string`              | `"inherit"` | `"inherit"` \| `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | 无                      | Extractor 的思考预算档位，默认继承主会话。                                   |
@@ -184,7 +184,7 @@
     "selector": {
       "model": "inherit",
       "thinkingLevel": "off",
-      "maxTokens": 512,
+      "maxTokens": 8192,
       "structuredOutput": true
     },
     "extractor": {

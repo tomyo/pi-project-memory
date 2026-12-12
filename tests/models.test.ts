@@ -256,6 +256,48 @@ test("known non-format failures do not trigger a schema-tool retry", async () =>
 	);
 });
 
+test("selector forwards its token budget without overriding explicit caps", async () => {
+	const requests: Array<{ maxTokens?: number }> = [];
+	for (const [reasoning, maxTokens] of [
+		[true, DEFAULT_CONFIG.models.selector.maxTokens],
+		[false, DEFAULT_CONFIG.models.selector.maxTokens],
+		[true, 256],
+		[true, "inherit"],
+	] as const) {
+		const model = {
+			provider: "test",
+			id: "selector",
+			name: "Selector",
+			api: "openai-completions",
+			reasoning,
+			cost: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+		} as Model<any>;
+		const ctx = selectorContext(model, (_model, _context, request) => {
+			requests.push(request);
+			return {
+				result: async () => ({
+					role: "assistant",
+					content: [{ type: "text", text: '{"selected_memories":["topic-0.md"]}' }],
+					api: "openai-completions",
+					provider: "test",
+					model: "selector",
+					usage: {},
+					stopReason: "stop",
+					timestamp: 1,
+				}),
+			};
+		});
+		const config = structuredClone(DEFAULT_CONFIG);
+		config.models.selector.maxTokens = maxTokens;
+		assert.deepEqual(await selectRelevantMemories("query", topics, new Map(), config, ctx), ["topic-0.md"]);
+	}
+	assert.deepEqual(
+		requests.map((request) => request.maxTokens),
+		[8192, 8192, 256, undefined],
+	);
+	assert.equal(Object.hasOwn(requests[3]!, "maxTokens"), false);
+});
+
 test("selector warns and returns no selection after its final request fails", async () => {
 	const model = { provider: "test", api: "openai-responses", id: "selector", reasoning: false } as Model<any>;
 	for (const structuredOutput of [true, false]) {
