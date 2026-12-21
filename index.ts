@@ -479,6 +479,7 @@ export default function projectMemoryExtension(pi: ExtensionAPI) {
 	pi.on("context", (event, ctx) => {
 		const state = runtime;
 		if (!state?.config.enabled || !state.paths || !ctx.isProjectTrusted()) return;
+		if (state.pendingMemoryUpdates.length === 0) return;
 		// Context transformations are request-local. Retain updates until the next
 		// before_agent_start persists them, so every call in this run sees them.
 		const update = updateMessage(drainMemoryUpdates(state, false));

@@ -2,9 +2,14 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { AgentState, AgentTool } from "@earendil-works/pi-agent-core";
 import {
+	type BeforeAgentStartEvent,
+	type BeforeAgentStartEventResult,
 	createCodemodeExtension,
+	createEventBus,
+	createSyntheticSourceInfo,
 	type ExtensionAPI,
 	type ExtensionContext,
+	type ExtensionHandler,
 	type ExtensionToolContext,
 	SessionManager,
 	type ToolDefinition,
@@ -14,6 +19,10 @@ import { relocateToolOutput } from "./child-tools.ts";
 export interface ChildCodemodeOptions {
 	mode: "on" | "only";
 	inlineBudget?: number;
+}
+
+function unsupported(): never {
+	throw new Error("This Pi API is unavailable in background codemode");
 }
 
 /** Register Pi's public codemode factory against a private, task-local tool registry. */
@@ -26,22 +35,76 @@ export function createChildCodemode(
 ) {
 	const sessionManager = SessionManager.inMemory(ctx.cwd);
 	const sections: Record<string, string> = {};
-	const directTools = tools.map((tool) => ({ ...tool, exposure: "direct" as const }));
-	let definition: ToolDefinition | undefined;
-	// Background agents build their own prompt. Run Pi's prompt hook once with the fixed child tool list.
-	const registration = {
-		registerTool: (tool: ToolDefinition) => {
+	const sourceInfo = createSyntheticSourceInfo("<inline:project-memory>", { source: "inline" });
+	const directTools = tools.map((tool) => ({ ...tool, exposure: "direct" as const, sourceInfo }));
+	const getActiveTools = () => [...directTools.map((tool) => tool.name), "codemode"];
+	let definition: Omit<ToolDefinition, "renderCall" | "renderResult"> | undefined;
+	const registration: ExtensionAPI = {
+		registerTool(tool) {
 			definition = tool;
 		},
-		on: (event: string, handler: (event: { systemPromptOptions: { sections: Record<string, string> } }) => void) => {
-			if (event === "before_agent_start") handler({ systemPromptOptions: { sections } });
+		on(event, handler) {
+			if (event !== "before_agent_start") unsupported();
+			// Run only Pi's prompt hook against the fixed child tool list.
+			const run = handler as ExtensionHandler<BeforeAgentStartEvent, BeforeAgentStartEventResult>;
+			run(
+				{
+					type: event,
+					messageType: "user",
+					prompt: "",
+					systemPrompt: "",
+					systemPromptOptions: {
+						cwd: ctx.cwd,
+						selectedTools: getActiveTools(),
+						hiddenTools: [],
+						toolSnippets: {},
+						toolGuidelines: {},
+						promptGuidelines: [],
+						appendSystemPrompt: "",
+						sections,
+						contextFiles: [],
+						skills: [],
+					},
+				},
+				{ ...ctx, sessionManager },
+			);
 			return () => {};
 		},
-		getActiveTools: () => [...directTools.map((tool) => tool.name), "codemode"],
+		getActiveTools,
 		getAllTools: () => directTools,
+		getPendingNamespaces: () => [],
 		getSettings: () => ({ codemode: options }),
 		appendEntry: (customType: string, data: unknown) => sessionManager.appendCustomEntry(customType, data),
-	} as unknown as ExtensionAPI;
+		events: createEventBus(),
+		registerCommand: unsupported,
+		registerShortcut: unsupported,
+		registerFlag: unsupported,
+		getFlag: unsupported,
+		registerMessageRenderer: unsupported,
+		registerMarkdownTransformer: unsupported,
+		registerEntryRenderer: unsupported,
+		registerToolRenderer: unsupported,
+		sendMessage: unsupported,
+		sendUserMessage: unsupported,
+		appendUsage: unsupported,
+		setSessionName: unsupported,
+		getSessionName: unsupported,
+		setLabel: unsupported,
+		exec: unsupported,
+		registerPendingNamespace: unsupported,
+		setActiveTools: unsupported,
+		getCommands: unsupported,
+		setModel: unsupported,
+		getThinkingLevel: unsupported,
+		setThinkingLevel: unsupported,
+		registerProvider: unsupported,
+		unregisterProvider: unsupported,
+		registerMcpServer: unsupported,
+		unregisterMcpServer: unsupported,
+		getMcpServers: unsupported,
+		registerVirtualModel: unsupported,
+		unregisterVirtualModel: unsupported,
+	};
 	createCodemodeExtension({ ...options, models: false })(registration);
 	if (!definition) throw new Error("Pi did not register its codemode tool");
 	const native = definition;

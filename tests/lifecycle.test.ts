@@ -1758,6 +1758,24 @@ test("background updates report changed files and stale loaded memories", async 
 	assert.match(result.message.content, /loaded copy of loaded\.md is now stale relative to disk/);
 	assert.match(result.message.content, /Do not quote it to the user/);
 
+	const recorded = { role: "custom", ...result.message, timestamp: Date.now() };
+	const call = fauxToolCall("read", { path: "README.md" });
+	const assistant = fauxAssistantMessage(call, { stopReason: "toolUse" });
+	const toolResult = {
+		role: "toolResult",
+		toolName: "read",
+		toolCallId: call.id,
+		content: [{ type: "text", text: "Project documentation" }],
+		isError: false,
+	};
+	for (const messages of [[recorded], [recorded, assistant, toolResult]]) {
+		assert.equal(
+			await harness.extension.emit("context", { messages }, harness.context),
+			undefined,
+			"a recorded stale reminder must not be appended again on each request",
+		);
+	}
+
 	const repeated = (await harness.extension.emit(
 		"before_agent_start",
 		{ prompt: "", systemPromptOptions: { sections: {} } },
